@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: 'postgres:latest'
+    environment:
+      - 'POSTGRES_DB=mydatabase'
+      - 'POSTGRES_PASSWORD=secret'
+      - 'POSTGRES_USER=myuser'
+    ports:
+      - '5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  clickhouse:
+    image: 'clickhouse/clickhouse-server:25.8'
+    labels:
+      org.springframework.boot.ignore: 'true'
+    environment:
+      CLICKHOUSE_DB: analytics
+      CLICKHOUSE_USER: analytics
+      CLICKHOUSE_PASSWORD: analytics_dev
+    ports:
+      - '127.0.0.1:8123:8123'
+    volumes:
+      - 'clickhouse-data:/var/lib/clickhouse'
+    healthcheck:
+      test: ['CMD-SHELL', 'clickhouse-client --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" --database "$$CLICKHOUSE_DB" --query "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  clickhouse-data:

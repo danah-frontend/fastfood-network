@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Заказ · FastFood Network</title>
+    <link rel="stylesheet" th:href="@{/css/orders.css}">
+</head>
+<body>
+<main th:with="state=${order.status().name()}">
+    <nav><a th:href="@{/orders}">Все заказы</a></nav>
+    <header class="page-header">
+        <h1 th:text="${'Заказ ' + #strings.substring(order.id().toString(), 0, 8)}">Заказ</h1>
+        <span class="status" th:text="${statusLabels[order.status()]}"></span>
+    </header>
+    <p class="error" role="alert" th:if="${orderError}" th:text="${orderError}"></p>
+    <section>
+        <h2>Позиции</h2>
+        <p class="empty" th:if="${order.lines().isEmpty()}">В заказе пока нет позиций.</p>
+        <ul class="lines" th:unless="${order.lines().isEmpty()}">
+            <li th:each="line : ${order.lines()}" class="line">
+                <div>
+                    <strong th:text="${line.item().name()}"></strong>
+                    <div class="muted" th:text="${line.item().quantity() + ' × ' + #numbers.formatDecimal(line.item().unitPrice(), 1, 2) + ' ₽'}"></div>
+                </div>
+                <div class="actions">
+                    <form th:if="${state == 'DRAFT'}" method="post"
+                          th:action="@{/orders/{id}/lines/{lineId}/quantity(id=${order.id()},lineId=${line.id()})}">
+                        <label class="sr-only" th:for="${'quantity-' + line.id()}">Количество</label>
+                        <input type="number" th:id="${'quantity-' + line.id()}" name="quantity" min="1"
+                               th:value="${line.item().quantity()}" required>
+                        <button class="secondary" type="submit">Сохранить</button>
+                    </form>
+                    <form th:if="${state == 'DRAFT'}" method="post"
+                          th:action="@{/orders/{id}/lines/{lineId}/remove(id=${order.id()},lineId=${line.id()})}">
+                        <button class="secondary" type="submit">Удалить</button>
+                    </form>
+                    <form th:if="${state == 'COOKING' and !line.ready()}" method="post"
+                          th:action="@{/orders/{id}/lines/{lineId}/ready(id=${order.id()},lineId=${line.id()})}">
+                        <button type="submit">Отметить готовность</button>
+                    </form>
+                    <span class="status" th:if="${line.ready()}">Готово</span>
+                </div>
+            </li>
+        </ul>
+        <form class="add-item" th:if="${state == 'DRAFT'}" method="post"
+              th:action="@{/orders/{id}/lines(id=${order.id()})}">
+            <label>Блюдо
+                <select name="dishCode" required>
+                    <option th:each="dish : ${menu}" th:value="${dish.code()}"
+                            th:text="${dish.name() + ' · ' + #numbers.formatDecimal(dish.price(), 1, 2) + ' ₽'}"></option>
+                </select>
+            </label>
+            <label>Количество <input type="number" name="quantity" min="1" value="1" required></label>
+            <button type="submit">Добавить</button>
+        </form>
+    </section>
+    <section class="page-header">
+        <h2 th:text="${'Итого ' + #numbers.formatDecimal(order.totalAmount(), 1, 2) + ' ₽'}">Итого</h2>
+        <div class="actions">
+            <form th:if="${state == 'DRAFT' and !order.lines().isEmpty()}" method="post"
+                  th:action="@{/orders/{id}/send(id=${order.id()})}">
+                <button type="submit">Передать на кухню</button>
+            </form>
+            <form th:if="${state == 'PLACED'}" method="post" th:action="@{/orders/{id}/start(id=${order.id()})}">
+                <button type="submit">Начать приготовление</button>
+            </form>
+            <form th:if="${state == 'READY'}" method="post" th:action="@{/orders/{id}/complete(id=${order.id()})}">
+                <button type="submit">Выдать заказ</button>
+            </form>
+            <form th:if="${state == 'DRAFT' or state == 'PLACED'}" method="post"
+                  th:action="@{/orders/{id}/cancel(id=${order.id()})}">
+                <button class="secondary" type="submit">Отменить заказ</button>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>

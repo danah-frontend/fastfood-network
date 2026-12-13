@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Поставка · FastFood Network</title>
+    <link rel="stylesheet" th:href="@{/css/orders.css}">
+</head>
+<body>
+<main th:with="state=${supply.status().name()}">
+    <nav class="actions"><a th:href="@{/purchasing}">Все закупки</a><a th:href="@{/inventory}">Склад</a></nav>
+    <header class="page-header">
+        <h1 th:text="${'Поставка ' + #strings.substring(supply.id().toString(), 0, 8)}">Поставка</h1>
+        <span class="status" th:text="${supplyStatuses[supply.status()]}"></span>
+    </header>
+    <p th:text="${'Поставщик: ' + supply.supplier()}"></p>
+    <p class="error" role="alert" th:if="${supplyError}" th:text="${supplyError}"></p>
+    <section>
+        <h2>Продукты</h2>
+        <p class="empty" th:if="${supply.lines().isEmpty()}">В заказе пока нет позиций.</p>
+        <div class="table-wrap" th:unless="${supply.lines().isEmpty()}">
+            <table>
+                <thead><tr><th>Продукт</th><th>Количество, кг</th><th>Годен до</th></tr></thead>
+                <tbody>
+                <tr th:each="line : ${supply.lines()}">
+                    <td th:text="${productNames[line.productCode()]}"></td>
+                    <td th:text="${line.quantity()}"></td>
+                    <td th:text="${line.expiresOn() == null ? '—' : line.expiresOn()}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <form class="add-item" th:if="${state == 'DRAFT'}" method="post"
+              th:action="@{/purchasing/{id}/lines(id=${supply.id()})}">
+            <label>Продукт
+                <select name="product" required>
+                    <option th:each="product : ${products}" th:value="${product.code()}"
+                            th:text="${product.name()}"></option>
+                </select>
+            </label>
+            <label>Количество, кг <input type="number" name="quantity" min="0.001" step="0.001" required></label>
+            <button type="submit">Добавить</button>
+        </form>
+    </section>
+    <section th:if="${state == 'ARRIVED' or state == 'CHECKED'}">
+        <h2>Проверка качества</h2>
+        <p th:if="${state == 'CHECKED'}"
+           th:text="${supply.inspectionPassed() ? 'Продукты прошли проверку.' : 'Обнаружено несоответствие.'}"></p>
+        <form class="add-item" method="post" th:action="@{/purchasing/{id}/inspect(id=${supply.id()})}">
+            <input type="hidden" name="passed" value="true">
+            <label th:each="line, position : ${supply.lines()}"
+                   th:for="${'expiry-' + line.id()}">
+                <span th:text="${productNames[line.productCode()] + ' · партия ' + position.count}"></span>
+                <input type="hidden" name="lineId" th:value="${line.id()}">
+                <input type="date" name="expiry" th:id="${'expiry-' + line.id()}"
+                       th:min="${today}" th:value="${line.expiresOn()}" required>
+            </label>
+            <button class="secondary" type="submit">Подтвердить качество</button>
+        </form>
+        <form class="add-item" method="post" th:action="@{/purchasing/{id}/inspect(id=${supply.id()})}">
+            <button class="secondary" type="submit" name="passed" value="false">Зафиксировать брак</button>
+        </form>
+    </section>
+    <section class="actions"
+             th:if="${state == 'DRAFT' or state == 'SENT' or state == 'CONFIRMED' or state == 'DISPATCHED' or state == 'CHECKED' or state == 'RETURN_REQUESTED'}">
+        <form th:if="${state == 'DRAFT'}" method="post" th:action="@{/purchasing/{id}/send(id=${supply.id()})}">
+            <button type="submit" th:disabled="${supply.lines().isEmpty()}">Отправить поставщику</button>
+        </form>
+        <form th:if="${state == 'SENT'}" method="post" th:action="@{/purchasing/{id}/confirm(id=${supply.id()})}">
+            <button type="submit">Поставщик подтвердил</button>
+        </form>
+        <form th:if="${state == 'SENT'}" method="post" th:action="@{/purchasing/{id}/decline(id=${supply.id()})}">
+            <button class="secondary" type="submit">Поставщик отказал</button>
+        </form>
+        <form th:if="${state == 'CONFIRMED'}" method="post" th:action="@{/purchasing/{id}/dispatch(id=${supply.id()})}">
+            <button type="submit">Зарегистрировать отгрузку</button>
+        </form>
+        <form th:if="${state == 'DISPATCHED'}" method="post" th:action="@{/purchasing/{id}/arrive(id=${supply.id()})}">
+            <button type="submit">Зарегистрировать прибытие</button>
+        </form>
+        <form th:if="${state == 'CHECKED' and supply.inspectionPassed()}" method="post"
+              th:action="@{/purchasing/{id}/accept(id=${supply.id()})}">
+            <button type="submit">Принять и оприходовать</button>
+        </form>
+        <form th:if="${state == 'CHECKED' and !supply.inspectionPassed()}" method="post"
+              th:action="@{/purchasing/{id}/return(id=${supply.id()})}">
+            <button type="submit">Отклонить и оформить возврат</button>
+        </form>
+        <form th:if="${state == 'RETURN_REQUESTED'}" method="post"
+              th:action="@{/purchasing/{id}/confirm-return(id=${supply.id()})}">
+            <button type="submit">Подтвердить возврат</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

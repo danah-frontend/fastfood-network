@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Аналитика · FastFood Network</title>
+    <link rel="stylesheet" th:href="@{/css/orders.css}">
+</head>
+<body>
+<main>
+    <nav class="actions"><a th:href="@{/orders}">Заказы</a><a th:href="@{/purchasing}">Закупки</a>
+        <a th:href="@{/inventory}">Склад</a></nav>
+    <h1>Выданные заказы</h1>
+    <section>
+        <form class="add-item" method="get" th:action="@{/analytics}">
+            <label>С <input type="date" name="from" th:value="${fromDate}" required></label>
+            <label>По <input type="date" name="to" th:value="${toDate}" required></label>
+            <button type="submit">Показать</button>
+        </form>
+        <p class="muted" th:text="${'Даты включительно, часовой пояс ' + restaurantZone}"></p>
+        <p class="error" role="alert" th:if="${reportError}" th:text="${reportError}"></p>
+    </section>
+    <section th:if="${stats != null}">
+        <h2>Итоги за период</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Количество заказов</th><th>Сумма выданных заказов</th></tr></thead>
+                <tbody>
+                <tr>
+                    <td th:text="${stats.orderCount()}"></td>
+                    <td th:text="${#numbers.formatDecimal(stats.totalAmount(), 1, 2) + ' ₽'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

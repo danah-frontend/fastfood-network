@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Партии · FastFood Network</title>
+    <link rel="stylesheet" th:href="@{/css/orders.css}">
+</head>
+<body>
+<main th:with="product=${stock.balance().product()}">
+    <nav class="actions"><a th:href="@{/inventory}">Все продукты</a><a th:href="@{/purchasing}">Закупки</a></nav>
+    <header class="page-header">
+        <h1 th:text="${product.name()}">Продукт</h1>
+        <span class="status" th:text="${stock.balance().available() + ' кг пригодного запаса'}"></span>
+    </header>
+    <p class="error" role="alert" th:if="${inventoryError}" th:text="${inventoryError}"></p>
+    <section>
+        <h2>Партии</h2>
+        <p class="empty" th:if="${stock.batches().isEmpty()}">Поступлений пока нет.</p>
+        <div class="table-wrap" th:unless="${stock.batches().isEmpty()}">
+            <table>
+                <thead><tr><th>Партия</th><th>Годна до</th><th>Остаток, кг</th><th>Срок годности</th></tr></thead>
+                <tbody>
+                <tr th:each="batch : ${stock.batches()}">
+                    <td th:text="${#strings.substring(batch.id().toString(), 0, 8)}"></td>
+                    <td th:text="${batch.expiresOn()}"></td>
+                    <td th:text="${batch.quantity()}"></td>
+                    <td th:text="${batch.usableOn(stock.date()) ? 'В пределах срока' : 'Истёк'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <form class="add-item" method="post"
+              th:action="@{/inventory/{code}/consume(code=${product.code()})}">
+            <label>Расход, кг <input type="number" name="quantity" min="0.001" step="0.001" required></label>
+            <button type="submit">Списать по FEFO</button>
+        </form>
+    </section>
+    <section>
+        <h2>Инвентаризация</h2>
+        <p class="empty" th:if="${countable.isEmpty()}">Нет пригодных партий для подсчёта.</p>
+        <form class="add-item" th:unless="${countable.isEmpty()}" method="post"
+              th:action="@{/inventory/{code}/stocktakes(code=${product.code()})}">
+            <input type="hidden" name="revision" th:value="${product.revision()}">
+            <label th:each="batch : ${countable}">
+                <span th:text="${'Партия ' + #strings.substring(batch.id().toString(), 0, 8) + ', кг'}"></span>
+                <input type="hidden" name="batchId" th:value="${batch.id()}">
+                <input type="number" name="counted" min="0" step="0.001" th:value="${batch.quantity()}" required>
+            </label>
+            <button type="submit">Зафиксировать подсчёт</button>
+        </form>
+        <ul class="lines" th:unless="${stock.stocktakes().isEmpty()}">
+            <li class="line" th:each="count : ${stock.stocktakes()}">
+                <div>
+                    <span th:text="${#temporals.format(count.takenAt(), 'dd.MM.yyyy HH:mm', 'Europe/Moscow')}"></span>
+                    <p class="muted" th:if="${!stock.differences().containsKey(count.id())}">Расхождений нет</p>
+                    <p class="muted" th:each="difference : ${stock.differences()[count.id()]}"
+                       th:text="${'Партия ' + #strings.substring(difference.batchId().toString(), 0, 8)
+                           + ': по учёту ' + difference.expected() + ' кг, подсчитано ' + difference.counted() + ' кг'}"></p>
+                </div>
+                <span class="status" th:if="${count.appliedAt() != null}">Применён</span>
+                <span class="status" th:if="${count.appliedAt() == null and count.revision() != product.revision()}">
+                    Устарел после движения запасов
+                </span>
+                <form th:if="${count.appliedAt() == null and count.revision() == product.revision()}" method="post"
+                      th:action="@{/inventory/{code}/stocktakes/{id}/adjust(code=${product.code()},id=${count.id()})}">
+                    <button class="secondary" type="submit">Скорректировать остатки</button>
+                </form>
+            </li>
+        </ul>
+    </section>
+    <section>
+        <h2>Журнал движений</h2>
+        <p class="empty" th:if="${stock.movements().isEmpty()}">Движений пока нет.</p>
+        <div class="table-wrap" th:unless="${stock.movements().isEmpty()}">
+            <table>
+                <thead><tr><th>Дата</th><th>Партия</th><th>Операция</th><th>Изменение, кг</th></tr></thead>
+                <tbody>
+                <tr th:each="movement : ${stock.movements()}">
+                    <td th:text="${#temporals.format(movement.recordedAt(), 'dd.MM.yyyy HH:mm', 'Europe/Moscow')}"></td>
+                    <td th:text="${#strings.substring(movement.batchId().toString(), 0, 8)}"></td>
+                    <td th:text="${movementLabels[movement.kind()]}"></td>
+                    <td th:text="${movement.delta()}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

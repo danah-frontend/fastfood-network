@@ -1,0 +1,57 @@
+:root {
+    color: #24211e;
+    background: #f5f2eb;
+    font: 16px/1.5 system-ui, sans-serif;
+}
+
+body { margin: 0; }
+main { max-width: 64rem; margin: auto; padding: 2rem 1rem; }
+a { color: #814321; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); }
+h2 { font-size: 1.25rem; }
+nav { margin-bottom: 0.75rem; }
+
+.page-header, .line, .actions, .add-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.page-header, .line { justify-content: space-between; }
+section, .error {
+    margin-top: 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #e8dfd3;
+    border-radius: 0.75rem;
+    background: #fffdfa;
+}
+
+button, input, select {
+    font: inherit;
+    border: 1px solid #a48b72;
+    border-radius: 0.4rem;
+    padding: 0.4rem 0.65rem;
+}
+
+button { cursor: pointer; color: white; background: #763c21; border-color: #763c21; }
+button.secondary { color: #57351f; background: #fffdfa; }
+button:hover { filter: brightness(0.90); }
+:focus-visible { outline: 3px solid #215e77; outline-offset: 2px; }
+input, select { background: white; color: inherit; }
+input[type="number"] { width: 5rem; }
+.add-item { margin-top: 1rem; align-items: flex-end; }
+.add-item label { display: grid; gap: 0.25rem; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+th, td { padding: 0.65rem 0.5rem; text-align: left; white-space: nowrap; border-bottom: 1px solid #ece4d9; }
+tbody tr:last-child td { border-bottom: 0; }
+.status { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 1rem; background: #f1e5d7; color: #563a2c; }
+.muted, .empty { color: #615951; }
+.empty { margin-top: 0.6rem; }
+.lines { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.line { padding: 0.75rem 0; border-bottom: 1px solid #ece4d9; }
+.error { border-color: #d7a29a; background: #fff1ee; color: #852b20; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
