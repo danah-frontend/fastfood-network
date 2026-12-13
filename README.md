@@ -100,34 +100,6 @@ Flyway применяет при старте приложения. Таблиц
 
 Команды выполняются в PowerShell при запущенном приложении. UUID возьми из адреса карточки заказа или поставки, а идентификаторы строк — из PostgreSQL. Для примеров задай только те переменные, которые используешь.
 
-```powershell
-$base = 'http://localhost:8080'
-$supplyId = 'UUID принятой поставки'
-$orderId = 'UUID заказа'
-$lineId = 'UUID позиции заказа'
-
-# Повтор приёмки уже принятой поставки
-curl.exe -i -X POST "$base/purchasing/$supplyId/accept"
-
-# Расход 1 кг, в том числе проверка отказа при нулевом запасе томатов
-curl.exe -i -d "quantity=1" "$base/inventory/tomato/consume"
-
-# Передача черновика через JSON API
-curl.exe -i -X POST "$base/orders/$orderId/place"
-
-# Изменение уже размещённого заказа
-curl.exe -i -d "quantity=7" "$base/orders/$orderId/lines/$lineId/quantity"
-
-# Отмена после начала приготовления и выдача до готовности
-curl.exe -i -X POST "$base/orders/$orderId/cancel"
-curl.exe -i -X POST "$base/orders/$orderId/complete"
-```
-
-JSON-маршрут `/orders/{id}/place` возвращает `409 Conflict` для пустого или уже размещённого заказа и `404 Not Found` для неизвестного UUID. HTML-формы обычно отвечают перенаправлением на карточку, в том числе при отказе. Результат смотри в сообщении на карточке и в БД.
-
-### Маршруты
-
-Запросы к HTML-формам используют `application/x-www-form-urlencoded`. Переменные в фигурных скобках заменяются UUID или кодом продукта.
 
 | Операция | Метод и путь | Параметры |
 |---|---|---|
@@ -208,7 +180,7 @@ FROM (
 находятся в одном приложении и разделены по ответственности. 
 Пакеты `domain` содержат бизнес-правила, `application` — сценарии и порты, `infrastructure` — веб-контроллеры и JDBC-адаптеры.
 
-**Модульный монолит и порты/адаптеры** | AcceptProducts вызывает [ReceiveStock](src/main/java/org/fastfood/inventory/application/ReceiveStock.java). Приёмка и складские движения фиксируются одной транзакцией PostgreSQL. [CustomerOrderRepository](src/main/java/org/fastfood/orders/application/CustomerOrderRepository.java) — порт, а [JdbcCustomerOrderRepository](src/main/java/org/fastfood/orders/infrastructure/JdbcCustomerOrderRepository.java) — его адаптер. | Тест отката при ошибке в одной строке поставки и [архитектурные проверки](src/test/java/org/fastfood/ArchitectureTests.java) границ и отсутствия циклов. |
+**Модульный монолит и порты/адаптеры(гексоганальное)** | AcceptProducts вызывает [ReceiveStock](src/main/java/org/fastfood/inventory/application/ReceiveStock.java). Приёмка и складские движения фиксируются одной транзакцией PostgreSQL. [CustomerOrderRepository](src/main/java/org/fastfood/orders/application/CustomerOrderRepository.java) — порт, а [JdbcCustomerOrderRepository](src/main/java/org/fastfood/orders/infrastructure/JdbcCustomerOrderRepository.java) — его адаптер. | Тест отката при ошибке в одной строке поставки и [архитектурные проверки](src/test/java/org/fastfood/ArchitectureTests.java) границ и отсутствия циклов. |
 **CQRS в аналитике выданных заказов** | [OrderWorkflow](src/main/java/org/fastfood/orders/application/OrderWorkflow.java) выполняет команду выдачи и меняет модель записи в PostgreSQL. [CompletedOrdersReport](src/main/java/org/fastfood/analytics/application/CompletedOrdersReport.java) читает отдельную модель из ClickHouse через порт запроса. | Обработчик команды, обработчик запроса, данные в обеих базах и обновление отчёта после выдачи. |
 **Transactional Outbox** | Факт выдачи сохраняется в `customer_order_completions` в одной транзакции со статусом заказа. [ExportOrderCompletions](src/main/java/org/fastfood/outbox/application/ExportOrderCompletions.java) выгружает незавершённые факты в ClickHouse и выставляет `exported_at`. [Запрос отчёта](src/main/java/org/fastfood/analytics/infrastructure/ClickHouseCompletedOrders.java) группирует записи по `order_id`. | Выдача при недоступном ClickHouse, восстановление выгрузки и тест повторной передачи без двойного учёта. |
 
