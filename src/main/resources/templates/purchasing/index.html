@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-    <nav class="actions"><a th:href="@{/orders}">Заказы</a><a th:href="@{/inventory}">Склад</a>
+    <nav class="actions"><a th:href="@{/}">Главная</a><a th:href="@{/orders}">Заказы</a><a th:href="@{/inventory}">Склад</a>
         <a th:href="@{/analytics}">Аналитика</a></nav>
     <h1>Закупки</h1>
     <p class="error" role="alert" th:if="${supplyError}" th:text="${supplyError}"></p>

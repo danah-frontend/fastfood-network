@@ -5,7 +5,8 @@
 
 ## Возможности
 
-Раздел Что можно сделать
+| Раздел | Что можно сделать |
+|---|---|
 | Закупки | Создать заказ поставщику, получить имитированный ответ, зарегистрировать отгрузку и прибытие, проверить поставку, принять её или оформить возврат. |
 | Склад | Просмотреть партии, пригодный остаток и историю движений, списать продукты по FEFO и просрочку, провести инвентаризацию, подготовить закупку при дефиците. |
 | Заказы | Создать и изменить черновик, передать его на кухню, отметить готовность позиций, выдать заказ или отменить его до начала приготовления. |
@@ -35,13 +36,15 @@ docker compose ps
 
 В выводе `docker compose ps` оба сервиса должны быть `healthy`.
 
-Страница Адрес
+| Страница | Адрес |
+|---|---|
+| Главная | [http://localhost:8080/](http://localhost:8080/) |
 | Заказы и кухонная доска | [http://localhost:8080/orders](http://localhost:8080/orders) |
 | Закупки | [http://localhost:8080/purchasing](http://localhost:8080/purchasing) |
 | Склад | [http://localhost:8080/inventory](http://localhost:8080/inventory) |
 | Аналитика | [http://localhost:8080/analytics](http://localhost:8080/analytics) |
 
-Flyway применяет при старте приложения. Таблица ClickHouse `analytics.completed_orders` создаётся при первом запросе к отчёту или первой выгрузке. Docker Compose поднимает обе базы. Spring Boot автоматически подключает PostgreSQL, а модуль аналитики использует отдельное JDBC-подключение к ClickHouse.
+Flyway применяет [миграции PostgreSQL](src/main/resources/db/migration) при старте приложения. Таблица ClickHouse `analytics.completed_orders` создаётся при первом запросе к отчёту или первой выгрузке. Docker Compose поднимает обе базы. Spring Boot автоматически подключает PostgreSQL, а модуль аналитики использует отдельное JDBC-подключение к ClickHouse.
 
 Для остановки приложения нажми `Ctrl+C` в его терминале. Чтобы приостановить базы с сохранением данных в контейнерах, выполни `docker compose stop`. Для следующего запуска снова выполни команды выше.
 
@@ -64,7 +67,7 @@ Flyway применяет при старте приложения. Таблиц
 3. Когда пригодный остаток упадёт ниже порога, нажми **«Дефицит · подготовить закупку»**. Форма закупки откроется с выбранным продуктом и предложенным количеством. Решение об отправке принимает менеджер.
 4. В карточке продукта укажи фактическое количество по пригодным партиям и нажми **«Зафиксировать подсчёт»**. Проверь расхождения и нажми **«Скорректировать остатки»**. Остатки примут указанные значения. Попытка повторно применить тот же подсчёт будет отклонена.
 5. Зафиксируй ещё один подсчёт и до корректировки сделай расход этого продукта. Подсчёт пометится как устаревший. Для корректировки потребуется свежий подсчёт.
-6. При наличии просроченной партии нажми на странице склада **«Списать просрочку»**. Просроченный остаток обнулится, в журнале появится списание. Партия со сроком годности **сегодня** ещё пригодна. Автоматическое списание запускается в 00:05 по времени ресторана при работающем приложении. Готовый сценарий с просрочкой есть в складском тесте ниже.
+6. На общей странице склада проверь **«Партии к списанию»** и нажми **«Списать просрочку»**. Просроченный остаток обнулится, партия исчезнет из списка к списанию, а в журнале продукта появится запись. Партия со сроком годности **сегодня** ещё пригодна. Автоматическое списание запускается в 00:05 по времени ресторана при работающем приложении. Готовый сценарий с просрочкой есть в складском тесте ниже.
 
 ### 3. Заказы и кухня
 
@@ -100,34 +103,6 @@ Flyway применяет при старте приложения. Таблиц
 
 Команды выполняются в PowerShell при запущенном приложении. UUID возьми из адреса карточки заказа или поставки, а идентификаторы строк — из PostgreSQL. Для примеров задай только те переменные, которые используешь.
 
-```powershell
-$base = 'http://localhost:8080'
-$supplyId = 'UUID принятой поставки'
-$orderId = 'UUID заказа'
-$lineId = 'UUID позиции заказа'
-
-# Повтор приёмки уже принятой поставки
-curl.exe -i -X POST "$base/purchasing/$supplyId/accept"
-
-# Расход 1 кг, в том числе проверка отказа при нулевом запасе томатов
-curl.exe -i -d "quantity=1" "$base/inventory/tomato/consume"
-
-# Передача черновика через JSON API
-curl.exe -i -X POST "$base/orders/$orderId/place"
-
-# Изменение уже размещённого заказа
-curl.exe -i -d "quantity=7" "$base/orders/$orderId/lines/$lineId/quantity"
-
-# Отмена после начала приготовления и выдача до готовности
-curl.exe -i -X POST "$base/orders/$orderId/cancel"
-curl.exe -i -X POST "$base/orders/$orderId/complete"
-```
-
-JSON-маршрут `/orders/{id}/place` возвращает `409 Conflict` для пустого или уже размещённого заказа и `404 Not Found` для неизвестного UUID. HTML-формы обычно отвечают перенаправлением на карточку, в том числе при отказе. Результат смотри в сообщении на карточке и в БД.
-
-### Маршруты
-
-Запросы к HTML-формам используют `application/x-www-form-urlencoded`. Переменные в фигурных скобках заменяются UUID или кодом продукта.
 
 | Операция | Метод и путь | Параметры |
 |---|---|---|
@@ -208,9 +183,15 @@ FROM (
 находятся в одном приложении и разделены по ответственности. 
 Пакеты `domain` содержат бизнес-правила, `application` — сценарии и порты, `infrastructure` — веб-контроллеры и JDBC-адаптеры.
 
-**Модульный монолит и порты/адаптеры** | AcceptProducts вызывает [ReceiveStock](src/main/java/org/fastfood/inventory/application/ReceiveStock.java). Приёмка и складские движения фиксируются одной транзакцией PostgreSQL. [CustomerOrderRepository](src/main/java/org/fastfood/orders/application/CustomerOrderRepository.java) — порт, а [JdbcCustomerOrderRepository](src/main/java/org/fastfood/orders/infrastructure/JdbcCustomerOrderRepository.java) — его адаптер. | Тест отката при ошибке в одной строке поставки и [архитектурные проверки](src/test/java/org/fastfood/ArchitectureTests.java) границ и отсутствия циклов. |
-**CQRS в аналитике выданных заказов** | [OrderWorkflow](src/main/java/org/fastfood/orders/application/OrderWorkflow.java) выполняет команду выдачи и меняет модель записи в PostgreSQL. [CompletedOrdersReport](src/main/java/org/fastfood/analytics/application/CompletedOrdersReport.java) читает отдельную модель из ClickHouse через порт запроса. | Обработчик команды, обработчик запроса, данные в обеих базах и обновление отчёта после выдачи. |
-**Transactional Outbox** | Факт выдачи сохраняется в `customer_order_completions` в одной транзакции со статусом заказа. [ExportOrderCompletions](src/main/java/org/fastfood/outbox/application/ExportOrderCompletions.java) выгружает незавершённые факты в ClickHouse и выставляет `exported_at`. [Запрос отчёта](src/main/java/org/fastfood/analytics/infrastructure/ClickHouseCompletedOrders.java) группирует записи по `order_id`. | Выдача при недоступном ClickHouse, восстановление выгрузки и тест повторной передачи без двойного учёта. |
+| Решение | Как реализовано и чего стоит | Чем проверить |
+|---|---|---|
+| Гексагональная архитектура | Сценарии используют порты, например [CustomerOrderRepository](src/main/java/org/fastfood/orders/application/CustomerOrderRepository.java). Детали SQL скрывает [JDBC-адаптер](src/main/java/org/fastfood/orders/infrastructure/JdbcCustomerOrderRepository.java). Это требует отдельных интерфейсов, зато доменные правила независимы от БД и Spring. | [ArchitectureTests](src/test/java/org/fastfood/ArchitectureTests.java) проверяет направления зависимостей и отсутствие циклов. |
+| CQRS для аналитики | [OrderWorkflow.complete](src/main/java/org/fastfood/orders/application/OrderWorkflow.java) меняет заказ в PostgreSQL. [CompletedOrdersReport](src/main/java/org/fastfood/analytics/application/CompletedOrdersReport.java) получает количество и сумму из ClickHouse. Отчёт может отставать от кухонной доски. | [CompletedOrdersAnalyticsTests](src/test/java/org/fastfood/CompletedOrdersAnalyticsTests.java) проверяет выдачу, период и границы суток ресторана. |
+| Transactional Outbox | Статус и факт выдачи в `customer_order_completions` сохраняются одной транзакцией. [ExportOrderCompletions](src/main/java/org/fastfood/outbox/application/ExportOrderCompletions.java) отмечает `exported_at` после успешной записи. Повтор возможен, поэтому [запрос](src/main/java/org/fastfood/analytics/infrastructure/ClickHouseCompletedOrders.java) группирует факты по `order_id`. | В тестах аналитики есть сбой ClickHouse и повтор после потери подтверждения. Проверяются итоговое количество и сумма. |
+
+**Допущение для демонстрации.** Целевая задержка появления выданного заказа в отчёте — до 10 секунд при работающих базах и пустой очереди перед выдачей. Проверяй её от момента выдачи до первого обновления страницы с новым итогом. Между завершением выгрузки и следующим запуском проходит 5 секунд. За один запуск обрабатывается до 100 фактов. При сбое или накоплении очереди задержка может быть больше. Сумма отражает стоимость выданных заказов, оплата в модели отсутствует.
+
+В отдельном замере 14.12.2026 с включённым планировщиком и временными базами отчёт показал один выданный заказ на 491,00 ₽ через 4,098 с. Второй заказ отменили, он в итог не попал. Это один замер при пустой очереди. В автоматических тестах аналитики обработчик выгрузки вызывается напрямую для воспроизводимой имитации сбоев.
 
 ## Тесты
 
@@ -220,25 +201,8 @@ FROM (
 .\mvnw.cmd verify
 ```
 
-Ожидаемый результат — **25 тестов, 0 ошибок, `BUILD SUCCESS`**.
+Ожидаемый результат — **28 тестов, 0 ошибок, `BUILD SUCCESS`**.
 Интеграционные тесты запускают временные базы через Testcontainers.
-
-```powershell
-# Заказы и жизненный цикл
-.\mvnw.cmd '-Dtest=FastFoodApplicationTests' test
-
-# Приёмка, возврат, FEFO и инвентаризация
-.\mvnw.cmd '-Dtest=PurchasingInventoryTests' test
-
-# Аналитика, границы периода, повторная выгрузка и восстановление
-.\mvnw.cmd '-Dtest=CompletedOrdersAnalyticsTests' test
-
-# Только повторная передача после сбоя подтверждения
-.\mvnw.cmd '-Dtest=CompletedOrdersAnalyticsTests#showsCompletedOrdersInBrowserAndRecoversAfterAnUnacknowledgedWrite' test
-
-# Границы домена, приложения и модулей
-.\mvnw.cmd '-Dtest=ArchitectureTests' test
-```
 
 Отчёты Surefire находятся в `target/surefire-reports`. 
 Для короткой демонстрации пройди цепочку **приёмка → склад → отказ в списании → возврат → выдача → отчёт**. 

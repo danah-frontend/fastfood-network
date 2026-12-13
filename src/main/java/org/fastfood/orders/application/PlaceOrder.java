@@ -19,7 +19,7 @@ public class PlaceOrder {
     public Optional<CustomerOrder> place(UUID id) {
         return orders.findByIdForUpdate(id).map(order -> {
             CustomerOrder placedOrder = order.place();
-            orders.updateStatus(placedOrder);
+            orders.update(order, placedOrder);
             return placedOrder;
         });
     }

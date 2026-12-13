@@ -16,9 +16,7 @@ public interface CustomerOrderRepository {
 
     List<OrderSummary> findSummaries();
 
-    void updateStatus(CustomerOrder order);
-
-    void replaceLines(CustomerOrder order);
+    void update(CustomerOrder before, CustomerOrder after);
 
     void recordCompletion(CustomerOrderCompleted completion);
 }

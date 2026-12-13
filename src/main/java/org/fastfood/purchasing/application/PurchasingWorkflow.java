@@ -62,8 +62,12 @@ public class PurchasingWorkflow {
         });
     }
 
-    public Optional<SupplyOrder> answer(UUID id, boolean confirmed) {
-        return change(id, order -> order.answer(confirmed));
+    public Optional<SupplyOrder> confirmBySupplier(UUID id) {
+        return change(id, SupplyOrder::confirmBySupplier);
+    }
+
+    public Optional<SupplyOrder> rejectBySupplier(UUID id) {
+        return change(id, SupplyOrder::rejectBySupplier);
     }
 
     public Optional<SupplyOrder> dispatch(UUID id) {

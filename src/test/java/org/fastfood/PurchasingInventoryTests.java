@@ -9,7 +9,6 @@ import java.util.UUID;
 import org.fastfood.inventory.application.InventoryWorkflow;
 import org.fastfood.inventory.application.ReceiveStock;
 import org.fastfood.inventory.application.StockReceipt;
-import org.fastfood.inventory.domain.StockBatch;
 import org.fastfood.inventory.domain.StockRejected;
 import org.fastfood.purchasing.application.AcceptProducts;
 import org.fastfood.purchasing.application.PurchasingWorkflow;
@@ -28,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -99,7 +99,7 @@ class PurchasingInventoryTests {
 
         UUID declined = purchasing.createDraft("Демо-поставщик", "return-test", amount("2")).id();
         purchasing.send(declined);
-        purchasing.answer(declined, false);
+        purchasing.rejectBySupplier(declined);
         assertThatThrownBy(() -> purchasing.dispatch(declined)).isInstanceOf(SupplyOrder.Rejected.class);
         assertThat(purchasing.find(declined).orElseThrow().status()).isEqualTo(Status.SUPPLIER_REJECTED);
 
@@ -148,6 +148,10 @@ class PurchasingInventoryTests {
         jdbc.sql("UPDATE inventory_batches SET expires_on = :yesterday WHERE id = :id")
                 .param("yesterday", today.minusDays(1)).param("id", expired).update();
         assertThat(inventory.detail("fefo-test").balance().available()).isEqualByComparingTo("7");
+        String expiredLabel = expired.toString().substring(0, 8);
+        mvc.perform(get("/inventory")).andExpect(status().isOk())
+                .andExpect(content().string(containsString(expiredLabel)))
+                .andExpect(content().string(not(containsString(expiresToday.toString().substring(0, 8)))));
 
         mvc.perform(post("/inventory/fefo-test/consume").param("quantity", "5"))
                 .andExpect(status().is3xxRedirection());
@@ -163,9 +167,41 @@ class PurchasingInventoryTests {
         assertThat(jdbc.sql("SELECT count(*) FROM inventory_critical_stock_events WHERE product_code = 'fefo-test'")
                 .query(Long.class).single()).isOne();
         mvc.perform(get("/inventory")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("/purchasing?product=fefo-test")));
+                .andExpect(content().string(containsString("/purchasing?product=fefo-test")))
+                .andExpect(content().string(not(containsString(expiredLabel))));
         mvc.perform(get("/purchasing").param("product", "fefo-test")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ниже складского порога: Продукт FEFO")));
+    }
+
+    @Test
+    void rejectsInvalidConsumptionWithoutChangingAnyBatchOrMovement() throws Exception {
+        String code = "fefo-atomic";
+        product(code, "Две партии", "1");
+        LocalDate today = calendar.today();
+        receive(code, "3", today.plusDays(1));
+        receive(code, "4", today.plusDays(2));
+        var before = inventory.detail(code);
+        for (String invalid : List.of("0", "-1", "7.001")) {
+            mvc.perform(post("/inventory/{code}/consume", code).param("quantity", invalid))
+                    .andExpect(flash().attributeExists("inventoryError"));
+            assertThat(inventory.detail(code)).isEqualTo(before);
+        }
+    }
+
+    @Test
+    void rejectsAdjustmentWhenBatchExpiresAfterCounting() {
+        String code = "expired-count";
+        product(code, "Смена даты", "1");
+        LocalDate today = calendar.today();
+        UUID batch = receive(code, "3", today);
+        var before = inventory.detail(code);
+        UUID count = inventory.takeStock(code, before.balance().product().revision(), Map.of(batch, amount("4")));
+        jdbc.sql("UPDATE inventory_batches SET expires_on = :yesterday WHERE id = :id")
+                .param("yesterday", today.minusDays(1)).param("id", batch).update();
+
+        assertThatThrownBy(() -> inventory.adjustStock(code, count)).isInstanceOf(StockRejected.class);
+        assertThat(batchQuantity(batch)).isEqualByComparingTo("3");
+        assertThat(inventory.detail(code).movements()).isEqualTo(before.movements());
     }
 
     @Test
@@ -217,7 +253,7 @@ class PurchasingInventoryTests {
 
     private void arrive(UUID id) {
         purchasing.send(id);
-        purchasing.answer(id, true);
+        purchasing.confirmBySupplier(id);
         purchasing.dispatch(id);
         purchasing.arrive(id);
     }
@@ -235,12 +271,8 @@ class PurchasingInventoryTests {
     }
 
     private BigDecimal batchQuantity(UUID id) {
-        var batches = jdbc.sql("""
-                SELECT id, product_code, expires_on, quantity FROM inventory_batches WHERE id = :id
-                """).param("id", id).query((row, index) -> new StockBatch(row.getObject("id", UUID.class),
-                row.getString("product_code"), row.getObject("expires_on", LocalDate.class),
-                row.getBigDecimal("quantity"))).single();
-        return batches.quantity();
+        return jdbc.sql("SELECT quantity FROM inventory_batches WHERE id = :id")
+                .param("id", id).query(BigDecimal.class).single();
     }
 
     private BigDecimal amount(String value) {

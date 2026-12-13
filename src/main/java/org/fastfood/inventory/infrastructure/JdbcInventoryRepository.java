@@ -41,6 +41,20 @@ class JdbcInventoryRepository implements InventoryRepository {
     }
 
     @Override
+    public List<ExpiredBatch> batchesToWriteOff(LocalDate today) {
+        return jdbc.sql("""
+                SELECT b.id, b.product_code, p.name, b.expires_on, b.quantity
+                FROM inventory_batches b
+                JOIN inventory_products p ON p.code = b.product_code
+                WHERE b.expires_on < :today AND b.quantity > 0
+                ORDER BY b.expires_on, b.product_code, b.id
+                """).param("today", today)
+                .query((row, index) -> new ExpiredBatch(row.getObject("id", UUID.class),
+                        row.getString("product_code"), row.getString("name"),
+                        row.getObject("expires_on", LocalDate.class), row.getBigDecimal("quantity"))).list();
+    }
+
+    @Override
     public Optional<InventoryProduct> product(String code) {
         return jdbc.sql("SELECT * FROM inventory_products WHERE code = :code").param("code", code)
                 .query((row, index) -> productRow(row)).optional();

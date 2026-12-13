@@ -34,9 +34,17 @@ public record SupplyOrder(UUID id, String supplier, Status status, Boolean inspe
         return withStatus(Status.SENT);
     }
 
-    public SupplyOrder answer(boolean confirmed) {
+    public SupplyOrder confirmBySupplier() {
+        return recordSupplierResponse(Status.CONFIRMED);
+    }
+
+    public SupplyOrder rejectBySupplier() {
+        return recordSupplierResponse(Status.SUPPLIER_REJECTED);
+    }
+
+    private SupplyOrder recordSupplierResponse(Status response) {
         require(Status.SENT, "Ответ можно зарегистрировать для отправленного заказа.");
-        return withStatus(confirmed ? Status.CONFIRMED : Status.SUPPLIER_REJECTED);
+        return withStatus(response);
     }
 
     public SupplyOrder dispatch() {

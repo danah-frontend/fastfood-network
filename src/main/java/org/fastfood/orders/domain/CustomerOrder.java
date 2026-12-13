@@ -14,24 +14,26 @@ public record CustomerOrder(UUID id, Status status, List<OrderLine> lines) {
         return new CustomerOrder(UUID.randomUUID(), Status.DRAFT, items.stream().map(OrderLine::pending).toList());
     }
 
-    public CustomerOrder addItem(OrderItem item) {
+    private List<OrderLine> editableLines() {
         requireStatus(Status.DRAFT, "Состав можно менять только в черновике");
-        var updated = new ArrayList<>(lines);
+        return new ArrayList<>(lines);
+    }
+
+    public CustomerOrder addItem(OrderItem item) {
+        var updated = editableLines();
         updated.add(OrderLine.pending(item));
         return new CustomerOrder(id, status, updated);
     }
 
     public CustomerOrder changeQuantity(UUID lineId, int quantity) {
-        requireStatus(Status.DRAFT, "Состав можно менять только в черновике");
+        var updated = editableLines();
         int index = lineIndex(lineId);
-        var updated = new ArrayList<>(lines);
         updated.set(index, updated.get(index).withQuantity(quantity));
         return new CustomerOrder(id, status, updated);
     }
 
     public CustomerOrder removeItem(UUID lineId) {
-        requireStatus(Status.DRAFT, "Состав можно менять только в черновике");
-        var updated = new ArrayList<>(lines);
+        var updated = editableLines();
         updated.remove(lineIndex(lineId));
         return new CustomerOrder(id, status, updated);
     }

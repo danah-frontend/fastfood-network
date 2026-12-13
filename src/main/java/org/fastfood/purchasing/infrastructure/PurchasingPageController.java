@@ -120,8 +120,8 @@ class PurchasingPageController {
         try {
             var result = switch (action) {
                 case "send" -> purchasing.send(id);
-                case "confirm" -> purchasing.answer(id, true);
-                case "decline" -> purchasing.answer(id, false);
+                case "confirm" -> purchasing.confirmBySupplier(id);
+                case "decline" -> purchasing.rejectBySupplier(id);
                 case "dispatch" -> purchasing.dispatch(id);
                 case "arrive" -> purchasing.arrive(id);
                 case "accept" -> acceptance.accept(id);

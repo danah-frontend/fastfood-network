@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-    <nav class="actions"><a th:href="@{/orders}">Заказы</a><a th:href="@{/purchasing}">Закупки</a>
+    <nav class="actions"><a th:href="@{/}">Главная</a><a th:href="@{/orders}">Заказы</a><a th:href="@{/purchasing}">Закупки</a>
         <a th:href="@{/analytics}">Аналитика</a></nav>
     <header class="page-header">
         <h1>Склад</h1>
@@ -34,6 +34,24 @@
                         </a>
                         <span th:unless="${balance.belowThreshold()}">Достаточно</span>
                     </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section>
+        <h2>Партии к списанию</h2>
+        <p class="empty" th:if="${batchesToWriteOff.isEmpty()}">Просроченных партий с остатком нет.</p>
+        <div class="table-wrap" th:unless="${batchesToWriteOff.isEmpty()}">
+            <table>
+                <thead><tr><th>Продукт</th><th>Партия</th><th>Годна до</th><th>К списанию, кг</th></tr></thead>
+                <tbody>
+                <tr th:each="batch : ${batchesToWriteOff}">
+                    <td><a th:href="@{/inventory/{code}(code=${batch.productCode()})}"
+                           th:text="${batch.productName()}"></a></td>
+                    <td th:text="${#strings.substring(batch.id().toString(), 0, 8)}"></td>
+                    <td th:text="${batch.expiresOn()}"></td>
+                    <td th:text="${batch.quantity()}"></td>
                 </tr>
                 </tbody>
             </table>

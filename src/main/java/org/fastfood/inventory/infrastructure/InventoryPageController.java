@@ -34,7 +34,9 @@ class InventoryPageController {
 
     @GetMapping
     String index(Model model) {
-        model.addAttribute("balances", catalog.balances());
+        var overview = catalog.overview();
+        model.addAttribute("balances", overview.balances());
+        model.addAttribute("batchesToWriteOff", overview.batchesToWriteOff());
         return "inventory/index";
     }
 

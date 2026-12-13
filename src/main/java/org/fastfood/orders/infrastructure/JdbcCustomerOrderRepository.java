@@ -103,19 +103,17 @@ class JdbcCustomerOrderRepository implements CustomerOrderRepository {
     }
 
     @Override
-    public void updateStatus(CustomerOrder order) {
-        jdbc.sql("UPDATE customer_orders SET status = :status WHERE id = :id")
-                .param("status", order.status().name())
-                .param("id", order.id())
-                .update();
-    }
-
-    @Override
-    public void replaceLines(CustomerOrder order) {
-        jdbc.sql("DELETE FROM customer_order_items WHERE order_id = :id")
-                .param("id", order.id())
-                .update();
-        insertLines(order);
+    public void update(CustomerOrder before, CustomerOrder after) {
+        if (!before.lines().equals(after.lines())) {
+            jdbc.sql("DELETE FROM customer_order_items WHERE order_id = :id")
+                    .param("id", after.id()).update();
+            insertLines(after);
+        }
+        if (before.status() != after.status()) {
+            jdbc.sql("UPDATE customer_orders SET status = :status WHERE id = :id")
+                    .param("status", after.status().name())
+                    .param("id", after.id()).update();
+        }
     }
 
     @Override

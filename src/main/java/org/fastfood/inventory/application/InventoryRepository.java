@@ -14,6 +14,7 @@ import org.fastfood.inventory.domain.StockBatch;
 
 public interface InventoryRepository {
     List<ProductBalance> balances(LocalDate today);
+    List<ExpiredBatch> batchesToWriteOff(LocalDate today);
     Optional<InventoryProduct> product(String code);
     Optional<InventoryProduct> lockProduct(String code);
     List<StockBatch> batches(String code);
@@ -32,6 +33,7 @@ public interface InventoryRepository {
 
     enum MovementKind { RECEIVED, CONSUMED, EXPIRED, ADJUSTED }
 
+    record ExpiredBatch(UUID id, String productCode, String productName, LocalDate expiresOn, BigDecimal quantity) {}
     record Stocktake(UUID id, String productCode, long revision, boolean applied, Map<UUID, BigDecimal> counts) {}
     record StocktakeSummary(UUID id, OffsetDateTime takenAt, OffsetDateTime appliedAt, long revision) {}
     record StocktakeDifference(UUID stocktakeId, UUID batchId, BigDecimal expected, BigDecimal counted) {}

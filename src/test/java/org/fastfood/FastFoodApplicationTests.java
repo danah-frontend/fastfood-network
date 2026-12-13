@@ -33,7 +33,13 @@ class FastFoodApplicationTests {
 	private JdbcClient jdbc;
 
 	@Test
-	void contextLoads() {
+	void homeLinksToAllSections() throws Exception {
+		mvc.perform(get("/"))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("href=\"/orders\"")))
+				.andExpect(content().string(containsString("href=\"/purchasing\"")))
+				.andExpect(content().string(containsString("href=\"/inventory\"")))
+				.andExpect(content().string(containsString("href=\"/analytics\"")));
 	}
 
 	@Test
@@ -161,6 +167,19 @@ class FastFoodApplicationTests {
 				.andExpect(flash().attributeExists("orderError"));
 		assertThat(jdbc.sql("SELECT quantity FROM customer_order_items WHERE line_id = :id")
 				.param("id", lines.get(0)).query(Integer.class).single()).isEqualTo(3);
+	}
+
+	@Test
+	void rejectsAddingAndRemovingLinesAfterPlacement() throws Exception {
+		UUID id = createDraftWithItem();
+		var lines = savedLineIds(id);
+		mvc.perform(post("/orders/{id}/place", id)).andExpect(status().isOk());
+		mvc.perform(post("/orders/{id}/lines", id).param("dishCode", "fries").param("quantity", "1"))
+				.andExpect(flash().attributeExists("orderError"));
+		mvc.perform(post("/orders/{id}/lines/{lineId}/remove", id, lines.getFirst()))
+				.andExpect(flash().attributeExists("orderError"));
+		assertThat(savedLineIds(id)).isEqualTo(lines);
+		assertThat(savedOrderStatus(id)).isEqualTo("PLACED");
 	}
 
 	@Test

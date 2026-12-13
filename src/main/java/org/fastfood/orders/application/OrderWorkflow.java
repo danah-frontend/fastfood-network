@@ -54,12 +54,7 @@ public class OrderWorkflow {
     private Optional<CustomerOrder> change(UUID orderId, UnaryOperator<CustomerOrder> operation) {
         return orders.findByIdForUpdate(orderId).map(current -> {
             CustomerOrder changed = operation.apply(current);
-            if (!changed.lines().equals(current.lines())) {
-                orders.replaceLines(changed);
-            }
-            if (changed.status() != current.status()) {
-                orders.updateStatus(changed);
-            }
+            orders.update(current, changed);
             return changed;
         });
     }
