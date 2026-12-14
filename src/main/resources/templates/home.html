@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FastFood Network</title>
+    <link rel="stylesheet" th:href="@{/css/orders.css}">
+</head>
+<body>
+<main>
+    <h1>FastFood Network</h1>
+    <section>
+        <h2><a th:href="@{/orders}">Заказы</a></h2>
+        <p class="muted">Оформление заказов, кухонная доска и выдача.</p>
+    </section>
+    <section>
+        <h2><a th:href="@{/purchasing}">Закупки</a></h2>
+        <p class="muted">Заказы поставщикам, приёмка и возвраты.</p>
+    </section>
+    <section>
+        <h2><a th:href="@{/inventory}">Склад</a></h2>
+        <p class="muted">Партии, списания и инвентаризация.</p>
+    </section>
+    <section>
+        <h2><a th:href="@{/analytics}">Аналитика</a></h2>
+        <p class="muted">Количество и сумма выданных заказов за период.</p>
+    </section>
+</main>
+</body>
+</html>
